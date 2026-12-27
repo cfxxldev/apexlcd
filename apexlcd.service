@@ -1,0 +1,12 @@
+[Unit]
+Description=Uhrzeit auf dem OLED der SteelSeries Apex Pro
+# Unbegrenzt neu versuchen, auch wenn die Tastatur länger abgesteckt ist.
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/apexlcd
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
