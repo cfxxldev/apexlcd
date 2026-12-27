@@ -1,26 +1,32 @@
-# Lokales Paket: baut direkt aus dem übergeordneten Projektverzeichnis.
+# Baut den Tag v$pkgver von GitHub, nicht den lokalen Arbeitsstand.
 # Muss in diesem Unterordner bleiben, da makepkg ./src als Arbeitsverzeichnis
 # nutzt und mit -c/-C löscht.
 pkgname=apexlcd
 pkgver=0.4.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Uhrzeit und Datum auf dem OLED der SteelSeries Apex Pro'
 arch=('x86_64')
+url='https://github.com/cfxxldev/apexlcd'
+license=('MIT')
 depends=('dbus' 'glibc' 'libgcc' 'systemd-libs')
-makedepends=('cargo')
+makedepends=('cargo' 'git')
+source=("git+$url.git#tag=v$pkgver")
+sha256sums=('SKIP')
 
 build() {
-  cd "$startdir/.."
+  cd "$pkgname"
   cargo build --release --locked --target-dir "$srcdir/target"
 }
 
 check() {
-  cd "$startdir/.."
+  cd "$pkgname"
   cargo test --release --locked --target-dir "$srcdir/target"
 }
 
 package() {
   install -Dm755 "$srcdir/target/release/apexlcd" "$pkgdir/usr/bin/apexlcd"
-  install -Dm644 "$startdir/../70-apexlcd.rules" "$pkgdir/usr/lib/udev/rules.d/70-apexlcd.rules"
-  install -Dm644 "$startdir/../apexlcd.service" "$pkgdir/usr/lib/systemd/user/apexlcd.service"
+  cd "$pkgname"
+  install -Dm644 70-apexlcd.rules "$pkgdir/usr/lib/udev/rules.d/70-apexlcd.rules"
+  install -Dm644 apexlcd.service "$pkgdir/usr/lib/systemd/user/apexlcd.service"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
