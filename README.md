@@ -71,6 +71,16 @@ Then restart the service:
 systemctl --user restart apexlcd.service
 ```
 
+### Running without D-Bus
+
+apexlcd uses the D-Bus session bus only to detect whether the screen is locked. With `--no-dbus` it runs without a session bus, but the clock then stays visible while the screen is locked:
+
+```sh
+apexlcd --no-dbus
+```
+
+The switch can be combined with `--blink`. libdbus must still be installed.
+
 ## Troubleshooting
 
 To see the service's messages:
@@ -83,7 +93,7 @@ journalctl --user -u apexlcd.service
 | --- | --- |
 | `No SteelSeries Apex Pro found` | Keyboard not connected, or a different model |
 | `Cannot access the keyboard` | udev rule missing or not yet in effect, see [Setup](#setup) |
-| `Cannot access the D-Bus session bus` | Program is running outside a user session |
+| `Cannot access the D-Bus session bus` | Program is running outside a user session, see [Running without D-Bus](#running-without-d-bus) |
 
 If the keyboard is unplugged, the program exits with an error. The service then retries every 5 seconds.
 

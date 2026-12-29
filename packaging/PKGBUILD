@@ -2,7 +2,7 @@
 # Must stay in this subfolder because makepkg uses ./src as its working directory
 # and deletes it with -c/-C.
 pkgname=apexlcd
-pkgver=0.6.0
+pkgver=0.7.0
 pkgrel=1
 pkgdesc='Time and date on the SteelSeries Apex Pro OLED'
 arch=('x86_64')

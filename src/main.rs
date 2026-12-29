@@ -87,14 +87,19 @@ fn screen_locked(session_bus: &Connection) -> bool {
 
 fn main() -> Result<()> {
     let mut blink = false;
+    let mut use_dbus = true;
     for arg in std::env::args().skip(1) {
         match arg.as_str() {
             "--blink" => blink = true,
-            _ => bail!("Unknown argument: {arg}\nUsage: apexlcd [--blink]"),
+            "--no-dbus" => use_dbus = false,
+            _ => bail!("Unknown argument: {arg}\nUsage: apexlcd [--blink] [--no-dbus]"),
         }
     }
 
-    let session_bus = Connection::new_session().context("Cannot access the D-Bus session bus")?;
+    let session_bus = use_dbus
+        .then(Connection::new_session)
+        .transpose()
+        .context("Cannot access the D-Bus session bus (use --no-dbus to run without it)")?;
     let api = HidApi::new()?;
     let keyboard = api
         .device_list()
@@ -118,7 +123,7 @@ fn main() -> Result<()> {
     let mut shown_x = None;
     loop {
         let now = Local::now().naive_local();
-        let locked = screen_locked(&session_bus);
+        let locked = session_bus.as_ref().is_some_and(screen_locked);
         let colon = !blink || locked || now.nanosecond() < 500_000_000;
         let wanted = Some((locked, now.date(), now.hour(), now.minute(), colon));
         if wanted != shown {
