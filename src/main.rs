@@ -1,11 +1,12 @@
 use std::{thread::sleep, time::Duration};
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result, anyhow, bail};
 use chrono::{Local, NaiveDateTime, Timelike};
 use embedded_graphics::{
     framebuffer::{Framebuffer, buffer_size},
     pixelcolor::{BinaryColor, raw::{BigEndian, RawU1}},
     prelude::*,
+    primitives::Rectangle,
 };
 use dbus::blocking::Connection;
 use hidapi::HidApi;
@@ -41,7 +42,7 @@ fn slide(from: i32, to: i32) -> impl Iterator<Item = i32> {
     (1..=steps).map(move |step| from + (to - from) * step / steps)
 }
 
-fn render(now: NaiveDateTime, offset: Point) -> Result<Frame> {
+fn render(now: NaiveDateTime, offset: Point, colon: bool) -> Result<Frame> {
     let time = now.format("%H:%M").to_string();
     let date = now.format("%a %d.%m.%Y").to_string();
 
@@ -59,6 +60,11 @@ fn render(now: NaiveDateTime, offset: Point) -> Result<Frame> {
             &mut frame,
         )
         .map_err(|e| anyhow!("Could not draw text: {e:?}"))?;
+    }
+    if !colon {
+        // Erase the colon instead of drawing a space: the space is wider, so the digits would jump.
+        let area = Rectangle::with_center(Point::new(WIDTH as i32 / 2, 15) + offset, Size::new(9, 17));
+        frame.fill_solid(&area, BinaryColor::Off)?;
     }
     Ok(frame)
 }
@@ -80,6 +86,14 @@ fn screen_locked(session_bus: &Connection) -> bool {
 }
 
 fn main() -> Result<()> {
+    let mut blink = false;
+    for arg in std::env::args().skip(1) {
+        match arg.as_str() {
+            "--blink" => blink = true,
+            _ => bail!("Unknown argument: {arg}\nUsage: apexlcd [--blink]"),
+        }
+    }
+
     let session_bus = Connection::new_session().context("Cannot access the D-Bus session bus")?;
     let api = HidApi::new()?;
     let keyboard = api
@@ -98,12 +112,15 @@ fn main() -> Result<()> {
     let send = |frame: &Frame| {
         keyboard.send_feature_report(&report(frame)).context("Sending to the keyboard failed")
     };
+    // Blinking shows the colon for the first half of each second.
+    let tick = if blink { 500 } else { 1000 };
     let mut shown = None;
     let mut shown_x = None;
     loop {
         let now = Local::now().naive_local();
         let locked = screen_locked(&session_bus);
-        let wanted = Some((locked, now.date(), now.hour(), now.minute()));
+        let colon = !blink || locked || now.nanosecond() < 500_000_000;
+        let wanted = Some((locked, now.date(), now.hour(), now.minute(), colon));
         if wanted != shown {
             if locked {
                 // An empty image turns off all OLED pixels.
@@ -112,14 +129,16 @@ fn main() -> Result<()> {
             } else {
                 let target = offset(now);
                 for x in slide(shown_x.unwrap_or(target.x), target.x) {
-                    send(&render(now, Point::new(x, target.y))?)?;
+                    send(&render(now, Point::new(x, target.y), colon)?)?;
                     sleep(ANIMATION_STEP);
                 }
                 shown_x = Some(target.x);
             }
             shown = wanted;
         }
-        sleep(Duration::from_secs(1));
+        // Sleep until the next tick boundary so that the blinking stays even.
+        let elapsed = u64::from(Local::now().timestamp_subsec_millis()) % tick;
+        sleep(Duration::from_millis(tick - elapsed));
     }
 }
 
@@ -133,7 +152,7 @@ mod tests {
     #[test]
     fn report_matches_frame() {
         let now = NaiveDate::from_ymd_opt(2026, 12, 27).unwrap().and_hms_opt(20, 48, 0).unwrap();
-        let frame = render(now, offset(now)).unwrap();
+        let frame = render(now, offset(now), true).unwrap();
         let on = |x: usize, y: usize| {
             frame.pixel(Point::new(x as i32, y as i32)) == Some(BinaryColor::On)
         };
@@ -158,7 +177,7 @@ mod tests {
         let start = NaiveDate::from_ymd_opt(2026, 12, 21).unwrap().and_hms_opt(0, 0, 0).unwrap();
         for minute in 0..7 * 24 * 60 {
             let now = start + chrono::Duration::minutes(minute);
-            let frame = render(now, offset(now)).unwrap();
+            let frame = render(now, offset(now), true).unwrap();
             let on = |x: usize, y: usize| {
                 frame.pixel(Point::new(x as i32, y as i32)) == Some(BinaryColor::On)
             };
@@ -167,6 +186,23 @@ mod tests {
             assert!((0..WIDTH).all(|x| !on(x, free_row)), "{now}");
             assert!((0..HEIGHT).all(|y| !on(0, y) && !on(WIDTH - 1, y)), "{now}");
             assert_ne!(offset(now), offset(now + chrono::Duration::minutes(1)), "{now}");
+        }
+    }
+
+    /// Hiding the colon removes exactly its two dots, at any time of day.
+    #[test]
+    fn hidden_colon_leaves_digits_untouched() {
+        let start = NaiveDate::from_ymd_opt(2026, 12, 21).unwrap().and_hms_opt(0, 0, 0).unwrap();
+        for minute in 0..24 * 60 {
+            let now = start + chrono::Duration::minutes(minute);
+            let [with, without] = [true, false].map(|colon| render(now, offset(now), colon).unwrap());
+            let erased: Vec<_> = (0..WIDTH as i32)
+                .flat_map(|x| (0..HEIGHT as i32).map(move |y| Point::new(x, y)))
+                .filter(|&p| with.pixel(p) != without.pixel(p))
+                .collect();
+            // The colon has 16 pixels and is 3 pixels wide.
+            assert_eq!(erased.len(), 16, "{now}");
+            assert_eq!(erased[15].x - erased[0].x, 2, "{now}");
         }
     }
 

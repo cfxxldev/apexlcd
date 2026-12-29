@@ -55,6 +55,22 @@ systemctl --user daemon-reload
 systemctl --user enable --now apexlcd.service
 ```
 
+### Blinking colon
+
+With `--blink`, the colon in the time blinks once per second. To enable it for the service, run `systemctl --user edit apexlcd.service` and add:
+
+```ini
+[Service]
+ExecStart=
+ExecStart=/usr/bin/apexlcd --blink
+```
+
+Then restart the service:
+
+```sh
+systemctl --user restart apexlcd.service
+```
+
 ## Troubleshooting
 
 To see the service's messages:
