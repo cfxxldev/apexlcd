@@ -1,10 +1,10 @@
-# Baut den Tag v$pkgver von GitHub, nicht den lokalen Arbeitsstand.
-# Muss in diesem Unterordner bleiben, da makepkg ./src als Arbeitsverzeichnis
-# nutzt und mit -c/-C löscht.
+# Builds the tag v$pkgver from GitHub, not the local working tree.
+# Must stay in this subfolder because makepkg uses ./src as its working directory
+# and deletes it with -c/-C.
 pkgname=apexlcd
-pkgver=0.4.0
-pkgrel=2
-pkgdesc='Uhrzeit und Datum auf dem OLED der SteelSeries Apex Pro'
+pkgver=0.5.0
+pkgrel=1
+pkgdesc='Time and date on the SteelSeries Apex Pro OLED'
 arch=('x86_64')
 url='https://github.com/cfxxldev/apexlcd'
 license=('MIT')

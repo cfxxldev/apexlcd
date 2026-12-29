@@ -1,6 +1,6 @@
 [Unit]
-Description=Uhrzeit auf dem OLED der SteelSeries Apex Pro
-# Unbegrenzt neu versuchen, auch wenn die Tastatur länger abgesteckt ist.
+Description=Clock on the SteelSeries Apex Pro OLED
+# Retry indefinitely, even if the keyboard stays unplugged for a while.
 StartLimitIntervalSec=0
 
 [Service]
